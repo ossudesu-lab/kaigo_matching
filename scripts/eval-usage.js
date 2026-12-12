@@ -17,6 +17,11 @@ const PRICE = {
   "claude-haiku-4-5": { in: 1, out: 5 },
   "claude-sonnet-5": { in: 3, out: 15 },
   "claude-opus-5": { in: 5, out: 25 },
+  // Azure OpenAI は "azure:" + Foundry で付けたデプロイ名で引く。
+  // 2026-12 時点・グローバル標準の値。第三者の料金まとめ（AzureSpeed）の額で、
+  // **Microsoft の公式料金表ではまだ確かめていない。** 初回の請求額と突き合わせて直すこと。
+  // 出力単価には推論（考えた）ぶんのトークンも含まれる。
+  "azure:gpt-5-mini": { in: 0.25, out: 2 },
 };
 
 // 円換算は目安。正確な請求額ではない。
@@ -103,5 +108,11 @@ export function printPreflight(history, model, requests) {
       `約 $${tot.usd.toFixed(2)}（約${yen(tot.usd).toLocaleString()}円）${totText}`
     );
   }
-  console.log("※ クレジットは本番アプリと共有。使い切ると公開中のアプリも止まる");
+  // 注意書きは呼び先で変える。Azure の請求は Anthropic のクレジットとは別なので、
+  // 「本番と共有」と出すと、どこを見張ればいいかを取り違える。
+  if (typeof model === "string" && model.startsWith("azure:")) {
+    console.log("※ Azure の請求は Anthropic のクレジットとは別。Azure 側の予算アラートで見張る");
+  } else if (!isFree(model)) {
+    console.log("※ クレジットは本番アプリと共有。使い切ると公開中のアプリも止まる");
+  }
 }

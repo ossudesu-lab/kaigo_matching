@@ -1,7 +1,8 @@
-// LLM呼び出しの入口。クラウド（Anthropic）とローカル（Ollama）を呼び分ける。
+// LLM呼び出しの入口。クラウド（Anthropic・Azure OpenAI）とローカル（Ollama）を呼び分ける。
 //
 // 呼び分けはモデル名だけで決まる:
 //   "ollama:qwen2.5:7b" → ローカル（Ollama）
+//   "azure:gpt-5-mini"  → Azure OpenAI（":" の後ろは Foundry のデプロイ名）
 //   それ以外            → クラウド（Anthropic）
 //
 // 環境変数 MODEL_EXTRACT / MODEL_DRAFT を変えるだけで切り替わる。コード変更は不要。
@@ -14,17 +15,26 @@
 
 import { callAnthropic } from "./anthropic.js";
 import { callOllama } from "./ollama.js";
+import { callAzureOpenAI } from "./azure-openai.js";
 
 const OLLAMA_PREFIX = "ollama:";
+const AZURE_PREFIX = "azure:";
 
 /** そのモデルがローカル実行かどうか。 */
 export function isLocal(model) {
   return typeof model === "string" && model.startsWith(OLLAMA_PREFIX);
 }
 
-/** 表示用。"ollama:qwen2.5:7b" → "qwen2.5:7b" */
+/** そのモデルが Azure OpenAI 経由かどうか。 */
+export function isAzure(model) {
+  return typeof model === "string" && model.startsWith(AZURE_PREFIX);
+}
+
+/** 表示用・呼び出し用。"ollama:qwen2.5:7b" → "qwen2.5:7b"、"azure:gpt-5-mini" → "gpt-5-mini" */
 export function bareModelName(model) {
-  return isLocal(model) ? model.slice(OLLAMA_PREFIX.length) : model;
+  if (isLocal(model)) return model.slice(OLLAMA_PREFIX.length);
+  if (isAzure(model)) return model.slice(AZURE_PREFIX.length);
+  return model;
 }
 
 /**
@@ -36,7 +46,7 @@ export function bareModelName(model) {
  * @param {(u:{input_tokens:number,output_tokens:number})=>void} [onUsage]
  */
 export async function callLLM(prompt, model, onUsage) {
-  return isLocal(model)
-    ? callOllama(prompt, bareModelName(model), onUsage)
-    : callAnthropic(prompt, model, onUsage);
+  if (isLocal(model)) return callOllama(prompt, bareModelName(model), onUsage);
+  if (isAzure(model)) return callAzureOpenAI(prompt, bareModelName(model), onUsage);
+  return callAnthropic(prompt, model, onUsage);
 }

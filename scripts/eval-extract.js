@@ -9,6 +9,7 @@
 //   node --env-file=.env scripts/eval-extract.js                 # 既定モデル・既定プロンプトで10回
 //   node --env-file=.env scripts/eval-extract.js --runs=3        # 3回
 //   node --env-file=.env scripts/eval-extract.js --model=claude-sonnet-5
+//   node --env-file=.env scripts/eval-extract.js --model=azure:gpt-5-mini   # Foundry のデプロイ名
 //   node --env-file=.env scripts/eval-extract.js --prompt=scripts/prompt-variants/baseline-v1.js
 //   node --env-file=.env scripts/eval-extract.js --runs=10 --dry-run   # 金額の見積もりだけ（APIは呼ばない）
 //
@@ -28,7 +29,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, resolve } from "node:path";
 
-import { callLLM, isLocal } from "../api/_lib/llm.js";
+import { callLLM, isLocal, isAzure } from "../api/_lib/llm.js";
 import { MODEL, buildPrompt } from "../api/_lib/extract-prompt.js";
 import { maskRecord, restoreFields } from "../api/_lib/pii-mask.js";
 import { parseCases, scoreEval, statFor, FIELD_SPEC } from "./eval-scoring.js";
@@ -113,8 +114,15 @@ async function extractSafe(record, makePrompt) {
 function pct(n) { return String(n).padStart(3, " "); }
 
 async function main() {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    console.error("ANTHROPIC_API_KEY が設定されていません。");
+  // 呼び先ごとに要る鍵が違う。ローカル（Ollama）は鍵が要らない。
+  const requiredEnv = isLocal(MODEL_ID)
+    ? []
+    : isAzure(MODEL_ID)
+      ? ["AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"]
+      : ["ANTHROPIC_API_KEY"];
+  const missingEnv = requiredEnv.filter((k) => !process.env[k]);
+  if (missingEnv.length) {
+    console.error(`${missingEnv.join(" / ")} が設定されていません。`);
     console.error("  node --env-file=.env.local scripts/eval-extract.js");
     process.exit(2);
   }
