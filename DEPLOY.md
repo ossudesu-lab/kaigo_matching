@@ -243,8 +243,9 @@ MODEL_EXTRACT=azure:gpt-5-mini
 | `AZURE_OPENAI_REASONING_EFFORT` | （送らない） | 推論モデルの考える度合い（`minimal` / `low` / `medium` / `high`） |
 | `AZURE_OPENAI_TIMEOUT_MS` | `120000` | 打ち切るまでの時間 |
 
-- **まだ実測していない。** 呼び出しの形はテスト（`node --test scripts/*.test.js`、API は呼ばない）で
-  確かめただけ。既定にするかどうかは、eval で Haiku と比べてから決める。
+- **eval で Haiku と比べた結果、既定にはしていない**（README の「Azure OpenAI（gpt-5-mini）との比較」）。
+  使うなら `AZURE_OPENAI_REASONING_EFFORT=low` がよい。既定の medium と精度は同じで、速さは約2倍だった。
+  呼び出しの形のテストは `node --test scripts/*.test.js`（API は呼ばない）。
 - gpt-5 系は答える前に考える推論モデル。`temperature` は送らない（既定値以外を受け付けないため）。
   考えるぶんも出力の上限を使うので、上限は他より大きい 4096 にしてある。
   上限で打ち切られたときは、空の答えを成功扱いにせず失敗させる。
@@ -255,7 +256,9 @@ MODEL_EXTRACT=azure:gpt-5-mini
   node --env-file=.env.local scripts/eval-extract.js --model=azure:gpt-5-mini --runs=1
   ```
 
-- 単価（`scripts/eval-usage.js`）は第三者の料金まとめの額で、公式の料金表ではまだ確かめていない。
+- 単価（`scripts/eval-usage.js`）は第三者の料金まとめの額で、Azure の請求とはまだ突き合わせていない。
+- 新しく作った Azure のサブスクリプションが無料レベルのままだと、Azure OpenAI のクォータが 0 で、
+  クォータの申請もできない。従量課金制になっているかを先に確かめる。
 
 ## セキュリティ上の注意
 
